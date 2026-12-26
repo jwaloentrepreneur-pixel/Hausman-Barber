@@ -1,0 +1,6 @@
+{
+  "name": "Hausman Barber",
+  "description": "Premium barbershop walk-in kiosk, real-time queue, receptionist, barber, payment, and analytics management system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

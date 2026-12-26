@@ -1,0 +1,378 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(shopId) {
+      return isSignedIn() && request.auth.uid == shopId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptionalStringList(data, key, maxItems) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxItems &&
+        (data[key].size() == 0 || data[key][0] is string)
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidShopSettings(data, shopId) {
+      return data.ownerId is string && data.ownerId == shopId &&
+        data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 80 &&
+        isOptionalString(data, 'tagline', 160) &&
+        isOptionalString(data, 'address', 200) &&
+        isOptionalString(data, 'phone', 40) &&
+        isOptionalString(data, 'openingHours', 100) &&
+        data.currencyCode is string && data.currencyCode.size() >= 1 && data.currencyCode.size() <= 10 &&
+        data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 6 &&
+        isOptionalString(data, 'receiptFooter', 200) &&
+        data.queuePrefix is string && data.queuePrefix.size() >= 1 && data.queuePrefix.size() <= 5 &&
+        data.nextQueueNumber is int && data.nextQueueNumber >= 1 && data.nextQueueNumber <= 10000000 &&
+        data.nextReceiptNumber is int && data.nextReceiptNumber >= 1 && data.nextReceiptNumber <= 10000000 &&
+        isOptionalString(data, 'kioskPin', 8) &&
+        data.acceptCash is bool &&
+        data.acceptCard is bool &&
+        data.acceptMobile is bool &&
+        data.acceptPayAtReception is bool &&
+        isOptionalString(data, 'feedbackBaseUrl', 300) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHaircut(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        isOptionalString(data, 'description', 300) &&
+        data.price is number && data.price >= 0 && data.price <= 100000 &&
+        data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 300 &&
+        data.imageKey is string && data.imageKey.size() <= 120 &&
+        isOptionalString(data, 'imageUri', 500) &&
+        data.active is bool &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAddon(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        isOptionalString(data, 'description', 200) &&
+        data.price is number && data.price >= 0 && data.price <= 10000 &&
+        data.durationMinutes is int && data.durationMinutes >= 0 && data.durationMinutes <= 180 &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBarber(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        isOptionalString(data, 'specialty', 100) &&
+        isOptionalString(data, 'phone', 40) &&
+        data.availability in ['AVAILABLE', 'BUSY', 'OFF_DUTY'] &&
+        isOptionalString(data, 'avatarKey', 60) &&
+        isOptionalString(data, 'avatarUri', 500) &&
+        data.customersServed is int && data.customersServed >= 0 && data.customersServed <= 10000000 &&
+        data.totalRevenue is number && data.totalRevenue >= 0 && data.totalRevenue <= 100000000 &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOrder(data) {
+      return data.queueNumber is string && data.queueNumber.size() >= 1 && data.queueNumber.size() <= 16 &&
+        data.queueSequence is int && data.queueSequence >= 1 && data.queueSequence <= 10000000 &&
+        data.queuePosition is int && data.queuePosition >= 0 && data.queuePosition <= 100000 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        isOptionalString(data, 'customerPhone', 40) &&
+        isOptionalString(data, 'customerId', 128) &&
+        isOptionalString(data, 'haircutId', 128) &&
+        data.haircutName is string && data.haircutName.size() >= 1 && data.haircutName.size() <= 80 &&
+        data.haircutPrice is number && data.haircutPrice >= 0 && data.haircutPrice <= 100000 &&
+        data.durationMinutes is int && data.durationMinutes >= 0 && data.durationMinutes <= 600 &&
+        isOptionalStringList(data, 'addonIds', 15) &&
+        isOptionalStringList(data, 'addonNames', 15) &&
+        data.addonTotal is number && data.addonTotal >= 0 && data.addonTotal <= 100000 &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 200000 &&
+        isOptionalString(data, 'preferredBarberId', 128) &&
+        isOptionalString(data, 'preferredBarberName', 80) &&
+        isOptionalString(data, 'assignedBarberId', 128) &&
+        isOptionalString(data, 'assignedBarberName', 80) &&
+        data.paymentMethod in ['CASH', 'CARD', 'MOBILE_PAYMENT', 'PAY_AT_RECEPTION'] &&
+        data.paymentStatus in ['UNPAID', 'PENDING', 'PAID', 'REFUNDED'] &&
+        isOptionalString(data, 'paymentReference', 100) &&
+        isOptionalString(data, 'receiptNumber', 32) &&
+        (!('paidAt' in data) || isValidTimestamp(data.paidAt)) &&
+        data.serviceStatus in ['NEW_REQUEST', 'WAITING', 'CALLED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] &&
+        data.estimatedWaitMinutes is int && data.estimatedWaitMinutes >= 0 && data.estimatedWaitMinutes <= 10000 &&
+        isOptionalString(data, 'notes', 300) &&
+        data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 16 &&
+        (!('feedbackSubmitted' in data) || data.feedbackSubmitted is bool) &&
+        isOptionalString(data, 'feedbackToken', 64) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRating(val) {
+      return val is int && val >= 1 && val <= 5;
+    }
+
+    function isValidFeedback(data) {
+      return isOptionalString(data, 'orderId', 128) &&
+        isOptionalString(data, 'queueNumber', 16) &&
+        isOptionalString(data, 'customerName', 100) &&
+        isOptionalString(data, 'barberId', 128) &&
+        isOptionalString(data, 'barberName', 80) &&
+        isOptionalString(data, 'haircutId', 128) &&
+        isOptionalString(data, 'haircutName', 80) &&
+        isOptionalString(data, 'serviceDateKey', 16) &&
+        isValidRating(data.overallRating) &&
+        isValidRating(data.haircutQualityRating) &&
+        isValidRating(data.barberServiceRating) &&
+        isValidRating(data.customerServiceRating) &&
+        data.wouldRecommend is bool &&
+        isOptionalString(data, 'comment', 600) &&
+        data.sourceType in ['ORDER_QR', 'SHOP_QR'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCustomer(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        isOptionalString(data, 'phone', 40) &&
+        isOptionalString(data, 'preferredBarberId', 128) &&
+        isOptionalString(data, 'preferredBarberName', 80) &&
+        isOptionalString(data, 'lastHaircutName', 80) &&
+        data.visitCount is int && data.visitCount >= 0 && data.visitCount <= 1000000 &&
+        data.totalSpent is number && data.totalSpent >= 0 && data.totalSpent <= 100000000 &&
+        isOptionalString(data, 'notes', 400) &&
+        isOptionalString(data, 'lastVisitDateKey', 16) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStaff(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.role in ['ADMINISTRATOR', 'RECEPTIONIST', 'BARBER'] &&
+        isOptionalString(data, 'email', 120) &&
+        isOptionalString(data, 'pinCode', 8) &&
+        isOptionalString(data, 'linkedBarberId', 128) &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Shop Root & Collections ---
+    match /shops/{shopId} {
+      allow get: if isOwner(shopId) && isValidId(shopId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isOwner(shopId) &&
+        isValidId(shopId) &&
+        isValidShopSettings(incoming(), shopId) &&
+        incoming().keys().hasAll([
+          'ownerId', 'shopName', 'currencyCode', 'currencySymbol',
+          'queuePrefix', 'nextQueueNumber', 'nextReceiptNumber',
+          'acceptCash', 'acceptCard', 'acceptMobile', 'acceptPayAtReception',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'shopName', 'tagline', 'address', 'phone', 'openingHours',
+          'currencyCode', 'currencySymbol', 'receiptFooter', 'queuePrefix',
+          'nextQueueNumber', 'nextReceiptNumber', 'kioskPin',
+          'acceptCash', 'acceptCard', 'acceptMobile', 'acceptPayAtReception',
+          'feedbackBaseUrl',
+          'createdAt', 'updatedAt'
+        ]);
+
+      allow update: if isOwner(shopId) &&
+        isValidId(shopId) &&
+        isValidShopSettings(incoming(), shopId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'shopName', 'tagline', 'address', 'phone', 'openingHours',
+          'currencyCode', 'currencySymbol', 'receiptFooter', 'queuePrefix',
+          'nextQueueNumber', 'nextReceiptNumber', 'kioskPin',
+          'acceptCash', 'acceptCard', 'acceptMobile', 'acceptPayAtReception',
+          'feedbackBaseUrl',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      match /haircuts/{haircutId} {
+        allow get: if isOwner(shopId) && isValidId(haircutId);
+        allow list: if isOwner(shopId);
+        allow create: if isOwner(shopId) &&
+          isValidId(haircutId) &&
+          isValidHaircut(incoming()) &&
+          incoming().keys().hasAll(['name', 'category', 'price', 'durationMinutes', 'imageKey', 'active', 'sortOrder', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['name', 'category', 'description', 'price', 'durationMinutes', 'imageKey', 'imageUri', 'active', 'sortOrder', 'createdAt', 'updatedAt']);
+        allow update: if isOwner(shopId) &&
+          isValidId(haircutId) &&
+          isValidHaircut(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'description', 'price', 'durationMinutes', 'imageKey', 'imageUri', 'active', 'sortOrder', 'updatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(haircutId);
+      }
+
+      match /addons/{addonId} {
+        allow get: if isOwner(shopId) && isValidId(addonId);
+        allow list: if isOwner(shopId);
+        allow create: if isOwner(shopId) &&
+          isValidId(addonId) &&
+          isValidAddon(incoming()) &&
+          incoming().keys().hasAll(['name', 'price', 'durationMinutes', 'active', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['name', 'description', 'price', 'durationMinutes', 'active', 'createdAt', 'updatedAt']);
+        allow update: if isOwner(shopId) &&
+          isValidId(addonId) &&
+          isValidAddon(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'price', 'durationMinutes', 'active', 'updatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(addonId);
+      }
+
+      match /barbers/{barberId} {
+        allow get: if isOwner(shopId) && isValidId(barberId);
+        allow list: if isOwner(shopId);
+        allow create: if isOwner(shopId) &&
+          isValidId(barberId) &&
+          isValidBarber(incoming()) &&
+          incoming().keys().hasAll(['name', 'availability', 'customersServed', 'totalRevenue', 'active', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['name', 'specialty', 'phone', 'availability', 'avatarKey', 'avatarUri', 'customersServed', 'totalRevenue', 'active', 'createdAt', 'updatedAt']);
+        allow update: if isOwner(shopId) &&
+          isValidId(barberId) &&
+          isValidBarber(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'specialty', 'phone', 'availability', 'avatarKey', 'avatarUri', 'customersServed', 'totalRevenue', 'active', 'updatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(barberId);
+      }
+
+      match /orders/{orderId} {
+        allow get: if isOwner(shopId) && isValidId(orderId);
+        allow list: if isOwner(shopId);
+        allow create: if isOwner(shopId) &&
+          isValidId(orderId) &&
+          isValidOrder(incoming()) &&
+          incoming().keys().hasAll([
+            'queueNumber', 'queueSequence', 'queuePosition', 'customerName',
+            'haircutName', 'haircutPrice', 'durationMinutes',
+            'addonIds', 'addonNames', 'addonTotal', 'totalAmount',
+            'paymentMethod', 'paymentStatus', 'serviceStatus',
+            'estimatedWaitMinutes', 'dateKey', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'queueNumber', 'queueSequence', 'queuePosition', 'customerName',
+            'customerPhone', 'customerId', 'haircutId', 'haircutName', 'haircutPrice',
+            'durationMinutes', 'addonIds', 'addonNames', 'addonTotal', 'totalAmount',
+            'preferredBarberId', 'preferredBarberName', 'assignedBarberId', 'assignedBarberName',
+            'paymentMethod', 'paymentStatus', 'paymentReference', 'receiptNumber', 'paidAt',
+            'serviceStatus', 'estimatedWaitMinutes', 'notes', 'dateKey',
+            'feedbackSubmitted', 'feedbackToken', 'createdAt', 'updatedAt'
+          ]);
+        allow update: if isOwner(shopId) &&
+          isValidId(orderId) &&
+          isValidOrder(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().queueNumber == existing().queueNumber &&
+          incoming().queueSequence == existing().queueSequence &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'queuePosition', 'customerName', 'customerPhone', 'customerId',
+            'haircutId', 'haircutName', 'haircutPrice', 'durationMinutes',
+            'addonIds', 'addonNames', 'addonTotal', 'totalAmount',
+            'preferredBarberId', 'preferredBarberName', 'assignedBarberId', 'assignedBarberName',
+            'paymentMethod', 'paymentStatus', 'paymentReference', 'receiptNumber', 'paidAt',
+            'serviceStatus', 'estimatedWaitMinutes', 'notes',
+            'feedbackSubmitted', 'feedbackToken', 'updatedAt'
+          ]);
+        allow delete: if isOwner(shopId) && isValidId(orderId);
+      }
+
+      match /customers/{customerId} {
+        allow get: if isOwner(shopId) && isValidId(customerId);
+        allow list: if isOwner(shopId);
+        allow create: if isOwner(shopId) &&
+          isValidId(customerId) &&
+          isValidCustomer(incoming()) &&
+          incoming().keys().hasAll(['name', 'visitCount', 'totalSpent', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['name', 'phone', 'preferredBarberId', 'preferredBarberName', 'lastHaircutName', 'visitCount', 'totalSpent', 'notes', 'lastVisitDateKey', 'createdAt', 'updatedAt']);
+        allow update: if isOwner(shopId) &&
+          isValidId(customerId) &&
+          isValidCustomer(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'preferredBarberId', 'preferredBarberName', 'lastHaircutName', 'visitCount', 'totalSpent', 'notes', 'lastVisitDateKey', 'updatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(customerId);
+      }
+
+      match /staff/{staffId} {
+        allow get: if isOwner(shopId) && isValidId(staffId);
+        allow list: if isOwner(shopId);
+        allow create: if isOwner(shopId) &&
+          isValidId(staffId) &&
+          isValidStaff(incoming()) &&
+          incoming().keys().hasAll(['name', 'role', 'active', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['name', 'role', 'email', 'pinCode', 'linkedBarberId', 'active', 'createdAt', 'updatedAt']);
+        allow update: if isOwner(shopId) &&
+          isValidId(staffId) &&
+          isValidStaff(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'email', 'pinCode', 'linkedBarberId', 'active', 'updatedAt']);
+        allow delete: if isOwner(shopId) && isValidId(staffId);
+      }
+
+      match /feedback/{feedbackId} {
+        allow get: if isOwner(shopId) && isValidId(feedbackId);
+        allow list: if isOwner(shopId);
+        // Prevent duplicate reviews for the same feedbackId (orderId)
+        allow create: if isOwner(shopId) &&
+          isValidId(feedbackId) &&
+          !exists(/databases/$(database)/documents/shops/$(shopId)/feedback/$(feedbackId)) &&
+          isValidFeedback(incoming()) &&
+          incoming().keys().hasAll([
+            'overallRating', 'haircutQualityRating', 'barberServiceRating',
+            'customerServiceRating', 'wouldRecommend', 'sourceType', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'orderId', 'queueNumber', 'customerName', 'barberId', 'barberName',
+            'haircutId', 'haircutName', 'serviceDateKey',
+            'overallRating', 'haircutQualityRating', 'barberServiceRating',
+            'customerServiceRating', 'wouldRecommend', 'comment', 'sourceType', 'createdAt'
+          ]);
+        allow update: if false;
+        allow delete: if isOwner(shopId) && isValidId(feedbackId);
+      }
+    }
+  }
+}

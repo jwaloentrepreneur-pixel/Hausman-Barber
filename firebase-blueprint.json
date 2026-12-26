@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "ShopSettings": {
+      "title": "ShopSettings",
+      "description": "Configuration and numbering counters for a Hausman Barber shop workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Owner Firebase Auth UID matching shopId." },
+        "shopName": { "type": "string", "description": "Displayed shop brand name." },
+        "tagline": { "type": "string", "description": "Kiosk welcome tagline." },
+        "address": { "type": "string", "description": "Physical shop address." },
+        "phone": { "type": "string", "description": "Contact telephone number." },
+        "openingHours": { "type": "string", "description": "Operating hours string." },
+        "currencyCode": { "type": "string", "description": "ISO currency code, default PGK." },
+        "currencySymbol": { "type": "string", "description": "Currency symbol, default K." },
+        "receiptFooter": { "type": "string", "description": "Footer message printed on receipts." },
+        "queuePrefix": { "type": "string", "description": "Queue ticket prefix, default Q." },
+        "nextQueueNumber": { "type": "integer", "description": "Monotonic queue counter." },
+        "nextReceiptNumber": { "type": "integer", "description": "Monotonic receipt counter." },
+        "kioskPin": { "type": "string", "description": "Optional PIN to exit kiosk or switch staff mode." },
+        "acceptCash": { "type": "boolean" },
+        "acceptCard": { "type": "boolean" },
+        "acceptMobile": { "type": "boolean" },
+        "acceptPayAtReception": { "type": "boolean" },
+        "feedbackBaseUrl": { "type": "string", "description": "Optional hosted web URL prefix for feedback QR codes." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "ownerId", "shopName", "currencyCode", "currencySymbol",
+        "queuePrefix", "nextQueueNumber", "nextReceiptNumber",
+        "acceptCash", "acceptCard", "acceptMobile", "acceptPayAtReception",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "HaircutStyle": {
+      "title": "HaircutStyle",
+      "description": "Catalog haircut style shown in the customer gallery and kiosk.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "durationMinutes": { "type": "integer" },
+        "imageKey": { "type": "string" },
+        "imageUri": { "type": "string" },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "price", "durationMinutes", "imageKey", "active", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "AddonService": {
+      "title": "AddonService",
+      "description": "Optional grooming add-on service selectable on kiosk or receptionist edit.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "durationMinutes": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "price", "durationMinutes", "active", "createdAt", "updatedAt"]
+    },
+    "Barber": {
+      "title": "Barber",
+      "description": "Barber profile, availability, and served statistics.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "specialty": { "type": "string" },
+        "phone": { "type": "string" },
+        "availability": { "type": "string", "enum": ["AVAILABLE", "BUSY", "OFF_DUTY"] },
+        "avatarKey": { "type": "string" },
+        "avatarUri": { "type": "string" },
+        "customersServed": { "type": "integer" },
+        "totalRevenue": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "availability", "customersServed", "totalRevenue", "active", "createdAt", "updatedAt"]
+    },
+    "QueueOrder": {
+      "title": "QueueOrder",
+      "description": "Live customer haircut order, queue status, payment record, and receipt metadata.",
+      "type": "object",
+      "properties": {
+        "queueNumber": { "type": "string" },
+        "queueSequence": { "type": "integer" },
+        "queuePosition": { "type": "integer" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "customerId": { "type": "string" },
+        "haircutId": { "type": "string" },
+        "haircutName": { "type": "string" },
+        "haircutPrice": { "type": "number" },
+        "durationMinutes": { "type": "integer" },
+        "addonIds": { "type": "array" },
+        "addonNames": { "type": "array" },
+        "addonTotal": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "preferredBarberId": { "type": "string" },
+        "preferredBarberName": { "type": "string" },
+        "assignedBarberId": { "type": "string" },
+        "assignedBarberName": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "CARD", "MOBILE_PAYMENT", "PAY_AT_RECEPTION"] },
+        "paymentStatus": { "type": "string", "enum": ["UNPAID", "PENDING", "PAID", "REFUNDED"] },
+        "paymentReference": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "paidAt": { "type": "string", "format": "date-time" },
+        "serviceStatus": { "type": "string", "enum": ["NEW_REQUEST", "WAITING", "CALLED", "IN_PROGRESS", "COMPLETED", "CANCELLED"] },
+        "estimatedWaitMinutes": { "type": "integer" },
+        "notes": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "feedbackSubmitted": { "type": "boolean" },
+        "feedbackToken": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "queueNumber", "queueSequence", "queuePosition", "customerName",
+        "haircutName", "haircutPrice", "durationMinutes",
+        "addonIds", "addonNames", "addonTotal", "totalAmount",
+        "paymentMethod", "paymentStatus", "serviceStatus",
+        "estimatedWaitMinutes", "dateKey", "createdAt", "updatedAt"
+      ]
+    },
+    "CustomerRecord": {
+      "title": "CustomerRecord",
+      "description": "Returning customer history and preferences.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "preferredBarberId": { "type": "string" },
+        "preferredBarberName": { "type": "string" },
+        "lastHaircutName": { "type": "string" },
+        "visitCount": { "type": "integer" },
+        "totalSpent": { "type": "number" },
+        "notes": { "type": "string" },
+        "lastVisitDateKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "visitCount", "totalSpent", "createdAt", "updatedAt"]
+    },
+    "StaffAccount": {
+      "title": "StaffAccount",
+      "description": "Staff role profile managed by the shop administrator.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMINISTRATOR", "RECEPTIONIST", "BARBER"] },
+        "email": { "type": "string" },
+        "pinCode": { "type": "string" },
+        "linkedBarberId": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "role", "active", "createdAt", "updatedAt"]
+    },
+    "CustomerFeedback": {
+      "title": "CustomerFeedback",
+      "description": "Customer star ratings and review linked to a completed order or permanent shop QR.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string" },
+        "queueNumber": { "type": "string" },
+        "customerName": { "type": "string" },
+        "barberId": { "type": "string" },
+        "barberName": { "type": "string" },
+        "haircutId": { "type": "string" },
+        "haircutName": { "type": "string" },
+        "serviceDateKey": { "type": "string" },
+        "overallRating": { "type": "integer" },
+        "haircutQualityRating": { "type": "integer" },
+        "barberServiceRating": { "type": "integer" },
+        "customerServiceRating": { "type": "integer" },
+        "wouldRecommend": { "type": "boolean" },
+        "comment": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["ORDER_QR", "SHOP_QR"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "overallRating", "haircutQualityRating", "barberServiceRating",
+        "customerServiceRating", "wouldRecommend", "sourceType", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/ShopSettings" },
+      "description": "Shop workspace configuration and sequence counters."
+    },
+    "/shops/{shopId}/haircuts/{haircutId}": {
+      "schema": { "$ref": "#/entities/HaircutStyle" },
+      "description": "Haircut catalog and prices for customer gallery."
+    },
+    "/shops/{shopId}/addons/{addonId}": {
+      "schema": { "$ref": "#/entities/AddonService" },
+      "description": "Additional grooming services."
+    },
+    "/shops/{shopId}/barbers/{barberId}": {
+      "schema": { "$ref": "#/entities/Barber" },
+      "description": "Barber profiles, availability, and performance counters."
+    },
+    "/shops/{shopId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/QueueOrder" },
+      "description": "Real-time customer queue orders and payment records."
+    },
+    "/shops/{shopId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/CustomerRecord" },
+      "description": "Customer visit history and preferences."
+    },
+    "/shops/{shopId}/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffAccount" },
+      "description": "Shop staff role records."
+    },
+    "/shops/{shopId}/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/CustomerFeedback" },
+      "description": "Immutable customer feedback submissions and star ratings."
+    }
+  }
+}
